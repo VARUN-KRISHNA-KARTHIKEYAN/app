@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Task Management</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/supabase.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+    .container { max-width: 800px; margin: auto; }
+    h1 { text-align: center; }
+    .card { background: #fff; padding: 16px; margin: 12px 0; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .flex { display: flex; gap: 8px; align-items: center; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; }
+    .input { flex: 1; padding: 8px; border-radius: 4px; border: 1px solid #ccc; }
+    button { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; }
+    button.outline { border: 1px solid #333; background: #fff; }
+    .task { border: 1px solid #ddd; padding: 8px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; background: #f9f9f9; }
+    select { padding: 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Task Management</h1>
+    
+    <!-- Person Selection -->
+    <div class="card">
+      <label>Select Person:</label>
+      <div class="flex">
+        <select id="personSelect">
+          <option value="rani">Rani</option>
+          <option value="karthi">Karthi</option>
+          <option value="mani">Mani</option>
+        </select>
+        <button id="completedBtn" class="outline">Completed Tasks</button>
+      </div>
+    </div>
+    
+    <!-- Add Task -->
+    <div class="card">
+      <label>Add New Task:</label>
+      <div class="flex">
+        <input type="text" id="newTask" class="input" placeholder="Enter task name" />
+        <button id="addTaskBtn">Add Task</button>
+      </div>
+    </div>
+    
+    <!-- Ongoing Tasks -->
+    <div class="card">
+      <h3>Ongoing Tasks</h3>
+      <div id="taskList"></div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Supabase
+    const supabaseUrl = 'https://cweoaytjzmcltqeeybno.supabase.co';
+    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN3ZW9heXRqem1jbHRxZWV5Ym5vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYyNzcxMDMsImV4cCI6MjA3MTg1MzEwM30.c_qy8oarHBD6iit_MHUZoS49wfT4PHhKNKYt-BxRW6k';
+    const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+    let selectedPerson = document.getElementById('personSelect').value;
+
+    const taskListEl = document.getElementById('taskList');
+    const newTaskEl = document.getElementById('newTask');
+
+    async function fetchTasks() {
+      taskListEl.innerHTML = 'Loading tasks...';
+      try {
+        const { data, error } = await supabase
+          .from(selectedPerson)
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        renderTasks(data || []);
+      } catch (err) {
+        taskListEl.innerHTML = 'Failed to load tasks';
+        console.error(err);
+      }
+    }
+
+    function renderTasks(tasks) {
+      if (tasks.length === 0) {
+        taskListEl.innerHTML = '<p>No ongoing tasks</p>';
+        return;
+      }
+      taskListEl.innerHTML = '';
+      tasks.forEach(task => {
+        const div = document.createElement('div');
+        div.className = 'task';
+        div.innerHTML = `
+          <span>${task.task_name} (Created: ${new Date(task.created_at).toLocaleDateString()})</span>
+          <button>✔</button>
+        `;
+        div.querySelector('button').onclick = () => completeTask(task);
+        taskListEl.appendChild(div);
+      });
+    }
+
+    async function addTask() {
+      const value = newTaskEl.value.trim();
+      if (!value) { alert('Enter a task'); return; }
+      try {
+        const { error } = await supabase.from(selectedPerson).insert([{ task_name: value }]);
+        if (error) throw error;
+        newTaskEl.value = '';
+        fetchTasks();
+      } catch (err) { console.error(err); alert('Failed to add task'); }
+    }
+
+    async function completeTask(task) {
+      try {
+        await supabase.from(`${selectedPerson}_completed`).insert([{ task_name: task.task_name, created_at: task.created_at }]);
+        await supabase.from(selectedPerson).delete().eq('id', task.id);
+        fetchTasks();
+      } catch (err) { console.error(err); alert('Failed to complete task'); }
+    }
+
+    document.getElementById('addTaskBtn').onclick = addTask;
+    document.getElementById('personSelect').onchange = (e) => { selectedPerson = e.target.value; fetchTasks(); };
+    document.getElementById('completedBtn').onclick = () => { window.location.href = `completed.html?person=${selectedPerson}`; };
+
+    // Initial fetch
+    fetchTasks();
+  </script>
+</body>
+</html>
